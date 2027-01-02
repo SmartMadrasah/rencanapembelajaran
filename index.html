@@ -3622,21 +3622,39 @@ async function atpPdf(){rapikanTeks(D.atp);await libPdf();const{id,ttd}=info(),K
   d.setFontSize(FS);const min=K.map((c,n)=>{d.setFont('times','bold');const h=head[n].split(/\s+/);const a=Math.max(...h.map(v=>d.getTextWidth(v)));d.setFont('times','normal');return Math.min(60,Math.max(a,...body.flatMap(r=>r[n].split(/\s+/)).map(v=>d.getTextWidth(v)))+3.6)}),fix=new Set();let cw;
   for(;;){const sisa=TW-[...fix].reduce((a,n)=>a+min[n],0),bw=K.reduce((a,c,n)=>a+(fix.has(n)?0:c[2]),0);cw=K.map((c,n)=>fix.has(n)?min[n]:c[2]/bw*sisa);const k=cw.findIndex((v,n)=>!fix.has(n)&&v<min[n]-.01);if(k<0)break;fix.add(k)}
   const o={head:[head],theme:'grid',margin:12,tableWidth:TW,rowPageBreak:panjang?'auto':'avoid',showHead:'everyPage',styles:{font:'times',fontSize:FS,textColor:0,lineColor:0,lineWidth:.2,cellPadding:1.6,overflow:'linebreak'},headStyles:{fillColor:[217,226,243],halign:'center',valign:'middle'},columnStyles:Object.fromEntries(K.map((c,n)=>[n,{cellWidth:cw[n],halign:tengah(c)?'center':'left'}]))};
-  d.autoTable({...o,startY:y+2,body:pot?body.slice(0,-pot):body});if(pot){d.addPage();d.autoTable({...o,startY:12,body:body.slice(-pot)})}return{d,y:d.lastAutoTable.finalY}};
+  const jc=K.findIndex(c=>c[0]=='jp'),B={fontStyle:'bold',fillColor:[238,242,250]},tot=jc<1?[]:jpTot().map(([a,v])=>[{content:a,colSpan:jc,styles:{...B,halign:'right'}},{content:v+' JP',styles:{...B,halign:'center'}},...(K.length>jc+1?[{content:'',colSpan:K.length-jc-1,styles:B}]:[])]);d.autoTable({...o,startY:y+2,body:pot?body.slice(0,-pot):body.concat(tot)});if(pot){d.addPage();d.autoTable({...o,startY:12,body:body.slice(-pot).concat(tot)})}return{d,y:d.lastAutoTable.finalY}};
  let r=buat(0);const lewat=()=>r.y+52>198;if(lewat()&&body.length>2&&!panjang)r=buat(2);if(lewat()){r.d.addPage();r.y=8}
  const d=r.d;[75,222].forEach((x,k)=>{let y=r.y+10;const[a,b,n,nip]=ttd[k];[a,b,'','','',n||'........................','NIP. '+(nip||'-')].forEach((v,j)=>{d.setFont('times',j==5?'bold':'normal');d.setFontSize(11);if(v)d.text(t(v),x,y,{align:'center'});y+=5.5})});
  d.save(nama()+'.pdf');if(window.DOK)call({action:'pdfsave',name:nama(),b64:d.output('datauristring').split(',')[1]}).catch(e=>toast('PDF terunduh; salinan Drive gagal: '+e.message))}
+/* Total JP: per semester dan keseluruhan */
+const angkaJP=v=>parseInt(v,10)||0,jpTot=()=>{const j=s=>D.atp.filter(r=>(+r.sem==2?2:1)==s).reduce((a,r)=>a+angkaJP(r.jp),0),L=[1,2].filter(s=>D.atp.some(r=>(+r.sem==2?2:1)==s)).map(s=>['Jumlah JP Semester '+s,j(s),s]);return[...L,['Total Alokasi Waktu (JP)',j(1)+j(2),0]]};
+function jpDocx(d){const tabel=semua(d,'tbl').filter(t=>/tujuan pembelajaran/i.test(isiTeks(anak(t,'tr')[0]||t))),T=jpTot(),el=(n,a)=>{const e=d.createElementNS(WNS,'w:'+n);for(const k in a||{})e.setAttributeNS(WNS,'w:'+k,a[k]);return e};
+ tabel.forEach((tb,ke)=>{const head=anak(tb,'tr')[0],jc=anak(head,'tc').findIndex(c=>kol(isiTeks(c))=='jp'),lb=semua(anak(tb,'tblGrid')[0],'gridCol').map(g=>+g.getAttributeNS(WNS,'w')||0),n=anak(head,'tc').length;
+  const list=tabel.length>1?[T.find(x=>x[2]==ke+1),ke==tabel.length-1&&T[T.length-1]].filter(Boolean):T;
+  const p=(s,j)=>{const q=el('p'),pp=el('pPr'),r=el('r'),rp=el('rPr'),t=el('t');pp.appendChild(el('keepNext'));pp.appendChild(el('jc',{val:j}));rp.appendChild(el('rFonts',{ascii:'Times New Roman',hAnsi:'Times New Roman'}));rp.appendChild(el('b'));rp.appendChild(el('sz',{val:20}));t.textContent=s;t.setAttribute('xml:space','preserve');r.appendChild(rp);r.appendChild(t);q.appendChild(pp);q.appendChild(r);return q};
+  if(jc<1){list.forEach(([a,v])=>tb.parentNode.insertBefore(p(a+': '+v+' JP','left'),tb.nextSibling));return}
+  list.forEach(([a,v])=>{const tr=el('tr'),pr=el('trPr');pr.appendChild(el('cantSplit'));tr.appendChild(pr);
+   [[0,jc,a,'right'],[jc,jc+1,v+' JP','center'],[jc+1,n,'','left']].forEach(([x,y,s,j])=>{if(y<=x)return;const c=el('tc'),cp=el('tcPr');cp.appendChild(el('tcW',{w:lb.slice(x,y).reduce((m,k)=>m+k,0),type:'dxa'}));if(y-x>1)cp.appendChild(el('gridSpan',{val:y-x}));cp.appendChild(el('shd',{val:'clear',fill:'EEF2FA'}));c.appendChild(cp);c.appendChild(p(s,j));tr.appendChild(c)});tb.appendChild(tr)})})}
 /* satu penataan cetak untuk Excel bawaan maupun template */
-window.rapiXlsx=(wb,ws,hr,head)=>{wb._asli=true;const{id,ttd}=info(),B={elemen:17,tp:36,indikator:30,materi:18,jp:9,sem:6,asesmen:18,profil:20,no:5},g={style:'thin'},n=Math.max(head.length-1,2),akhir=hr+D.atp.length;
- for(let c=1;c<=n;c++)ws.getColumn(c).width=B[head[c]]||ws.getColumn(c).width||12;
- for(let c=1;c<=n;c++){let w=ws.getColumn(c).width||12;const baris=()=>{let m=0;for(let y=hr+1;y<=akhir;y++)m=Math.max(m,String(ws.getCell(y,c).text||'').split('\n').reduce((a,v)=>a+Math.max(1,Math.ceil(v.length*1.15/w)),0));return m};while(baris()*15+4>409&&w<100)w+=4;ws.getColumn(c).width=w}
- let t0=0;ws.eachRow((row,y)=>{if(!t0&&y>akhir&&row.values.some(v=>/mengetahui/i.test(String(v?.richText?.map(x=>x.text).join('')??v))))t0=y});
+window.rapiXlsx=(wb,ws,hr,head)=>{wb._asli=true;const{id,ttd}=info(),g={style:'thin'},box={top:g,left:g,bottom:g,right:g},F=b=>({name:'Times New Roman',size:11,bold:!!b}),isiBg={type:'pattern',pattern:'solid',fgColor:{argb:'FFEEF2FA'}},n=Math.max(head.length-1,2),akhir=hr+D.atp.length,
+  LEBAR={no:5,sem:10,elemen:17,tp:36,indikator:34,materi:20,profil:22,jp:10,asesmen:32},role=[];
+ for(let c=1;c<=n;c++){role[c]=kol(ws.getCell(hr,c).text);ws.getColumn(c).width=LEBAR[role[c]]||ws.getColumn(c).width||14}
+ let t0=0;ws.eachRow((row,y)=>{if(!t0&&y>akhir&&row.values.some(v=>/mengetahui|jumlah|total/i.test(String(v?.richText?.map(x=>x.text).join('')??v))))t0=y});
  if(t0)for(let y=t0;y<=ws.rowCount;y++)for(let c=1;c<=n;c++){const e=ws.getCell(y,c);if(e.isMerged)ws.unMergeCells(y,c);e.value=null;e.style={}}
- ws.eachRow((row,y)=>{let m=1;row.eachCell(c=>{c.alignment={...c.alignment,wrapText:true,vertical:y==hr?'middle':'top'};if(y>=hr&&y<=akhir){c.font={name:'Times New Roman',size:11,bold:y==hr};c.border={top:g,left:g,bottom:g,right:g}}
-   if(c.isMerged)return;const w=ws.getColumn(c.col).width||10;m=Math.max(m,String(c.text||'').split('\n').reduce((a,v)=>a+Math.max(1,Math.ceil(v.length*1.15/w)),0))});if(y>=hr&&y<=akhir)row.height=Math.min(409,m*15+4)});
- const W=[];for(let c=1;c<=n;c++)W.push(ws.getColumn(c).width);const tot=W.reduce((a,x)=>a+x);let a=0,sa=0;while(sa<tot*.3)sa+=W[a++];let b=n,sb=0;while(sb<tot*.3&&b>a)sb+=W[--b];
- const HAL=523/Math.min(1,784/(tot*5.6+10));let isi=0;for(let y=1;y<=akhir;y++){const h=ws.getRow(y).height||15;if(isi+h>HAL)isi=ws.getRow(hr).height||15;isi+=h}if(isi+128>HAL&&D.atp.length>2)ws.getRow(akhir-2).addPageBreak();
- let y=akhir+2;[0,1,null,null,null,2,3].forEach(j=>{[[1,a,0],[b+1,n,1]].forEach(([p,q,k])=>{if(q>p)ws.mergeCells(y,p,y,q);const c=ws.getCell(y,p);c.value=j==null?'':j==3?'NIP. '+(ttd[k][3]||'-'):ttd[k][j]||'';c.font={name:'Times New Roman',size:11,bold:j==2};c.alignment={horizontal:'center',vertical:'middle',wrapText:true}});ws.getRow(y).height=16;y++});
+ const baris=(s,w)=>{const cap=Math.max(1,Math.floor(w*1.12));return String(s||'').split('\n').reduce((a,par)=>{let m=1,p=0;par.split(/\s+/).forEach(k=>{if(p&&p+1+k.length>cap){m++;p=0}p+=(p?1:0)+k.length;while(p>cap){m++;p-=cap}});return a+m},0)};
+ const tinggi=y=>{let m=1;for(let c=1;c<=n;c++)m=Math.max(m,baris(ws.getCell(y,c).text,ws.getColumn(c).width));return m*14+8};
+ for(let y=hr;y<=akhir;y++)for(let c=1;c<=n;c++){const e=ws.getCell(y,c),k=role[c],tengah=y==hr||['no','jp','sem'].includes(k);if(y>hr&&['no','jp','sem'].includes(k)&&/^\s*\d+(\s*JP)?\s*$/i.test(String(e.value??'')))e.value=angkaJP(e.value);
+  e.style={font:F(y==hr),border:box,alignment:{wrapText:true,vertical:y==hr?'middle':'top',horizontal:tengah?'center':'left'},...(y==hr?{fill:{type:'pattern',pattern:'solid',fgColor:{argb:'FFD9E2F3'}}}:{})}}
+ for(let c=1;c<=n;c++)for(let y=hr+1;y<=akhir;y++)while(baris(ws.getCell(y,c).text,ws.getColumn(c).width)*14+8>409&&ws.getColumn(c).width<100)ws.getColumn(c).width+=4;
+ for(let y=hr;y<=akhir;y++)ws.getRow(y).height=Math.min(409,tinggi(y));
+ let y=akhir+1;const jc=role.indexOf('jp'),sc=role.indexOf('sem'),L=c=>ws.getColumn(c).letter,rg=c=>L(c)+(hr+1)+':'+L(c)+akhir;
+ if(jc>0)jpTot().forEach(([label,v,s])=>{const lc=jc>1?1:2,vc=jc;for(let c=1;c<=n;c++){const e=ws.getCell(y,c);e.style={font:F(1),border:box,fill:isiBg,alignment:{vertical:'middle'}}}
+   if(jc>2)ws.mergeCells(y,1,y,jc-1);const a=ws.getCell(y,lc);a.value=label;a.alignment={horizontal:jc>1?'right':'left',vertical:'middle'};
+   const e=ws.getCell(y,vc);e.value=!s?{formula:'SUM('+rg(jc)+')',result:v}:sc>0?{formula:'SUMIF('+rg(sc)+','+s+','+rg(jc)+')',result:v}:v;e.alignment={horizontal:'center',vertical:'middle'};
+   if(n>jc+1&&jc>1)ws.mergeCells(y,jc+1,y,n);ws.getRow(y).height=18;y++});
+ const batas=y-1,W=[];for(let c=1;c<=n;c++)W.push(ws.getColumn(c).width);const tot=W.reduce((a,x)=>a+x);let a=0,sa=0;while(sa<tot*.3)sa+=W[a++];let b=n,sb=0;while(sb<tot*.3&&b>a)sb+=W[--b];
+ const HAL=523/Math.min(1,784/(tot*5.6+10));let isi=0;for(let r=1;r<=batas;r++){const t=ws.getRow(r).height||15;if(isi+t>HAL)isi=ws.getRow(hr).height;isi+=t}if(isi+132>HAL&&D.atp.length>2)ws.getRow(akhir-2).addPageBreak();
+ y++;[0,1,null,null,null,2,3].forEach(j=>{[[1,a,0],[b+1,n,1]].forEach(([p,q,k])=>{if(q>p)ws.mergeCells(y,p,y,q);const c=ws.getCell(y,p);c.value=j==null?'':j==3?'NIP. '+(ttd[k][3]||'-'):ttd[k][j]||'';c.font=F(j==2);c.alignment={horizontal:'center',vertical:'middle',wrapText:true}});ws.getRow(y).height=16;y++});
  ws.pageSetup={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.4,right:.4,top:.5,bottom:.5,header:.2,footer:.2},printTitlesRow:hr+':'+hr,printArea:'A1:'+ws.getColumn(n).letter+(y-1)}};
 async function atpXlsx(){rapikanTeks(D.atp);await lib(EXJS);const{id}=info(),K=dk('tpl')?(await tplFormat(dk('tpl'))).K:kolom(),wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('ATP'),n=K.length;
  ws.mergeCells(1,1,1,n);const j=ws.getCell(1,1);j.value=JUDUL_;j.font={name:'Times New Roman',size:14,bold:true};j.alignment={horizontal:'center'};
@@ -3650,7 +3668,7 @@ async function atpWord(){rapikanTeks(D.atp);await lib(JSZ);const{id}=info(),K=dk
  bd=['top','left','bottom','right','insideH','insideV'].map(k=>`<w:${k} w:val="single" w:sz="4" w:color="000000"/>`).join(''),
  W='http://schemas.openxmlformats.org/wordprocessingml/2006/main',X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
  d=new DOMParser().parseFromString(`<w:document xmlns:w="${W}"><w:body>${p(JUDUL_,{b:1,j:'center',z:28,a:160})}${id.map(v=>p(v[0]+': '+(v[1]||'-'),{z:22})).join('')}${p('')}<w:tbl><w:tblPr><w:tblBorders>${bd}</w:tblBorders></w:tblPr><w:tblGrid/>${row(K.map(c=>c[1]),1)}${isiAtp(K).map(v=>row(v)).join('')}</w:tbl>${p('')}<w:sectPr/></w:body></w:document>`,'application/xml');
- ttdAkhir(d);const z=new JSZip();
+ ttdAkhir(d);jpDocx(d);const z=new JSZip();
  z.file('[Content_Types].xml',X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
  z.file('_rels/.rels',X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
  z.file('word/document.xml',new XMLSerializer().serializeToString(d));saveBlob(await z.generateAsync({type:'blob'}),nama()+'.docx')}
@@ -3663,7 +3681,7 @@ async function tplFormat(t){
   const{tb,rows,h}=tabel[0],sel=anak(rows[h],'tc'),lebar=semua(anak(tb,'tblGrid')[0]||tb,'gridCol').map(g=>+g.getAttributeNS(WNS,'w'));
   return{z,d,tabel,K:sel.map((c,n)=>[kol(isiTeks(c)),isiTeks(c).trim(),lebar.length==sel.length?lebar[n]/lebar.reduce((a,x)=>a+x)*140:14])}}
  if(t.ext=='xlsx'){await lib(EXJS);const wb=new ExcelJS.Workbook();await wb.xlsx.load(unb64(t.b64).buffer);let K;
-  wb.eachSheet(sh=>sh.eachRow(row=>{if(K)return;const a=[];for(let c=1;c<=sh.columnCount;c++)a.push([kol(row.getCell(c).text),row.getCell(c).text.trim(),sh.getColumn(c).width||14]);if(a.some(x=>x[0]=='tp'))K=a.filter(x=>x[1])}));
+  wb.eachSheet(sh=>sh.eachRow(row=>{if(K)return;const a=[];for(let c=1;c<=sh.columnCount;c++)a.push([kol(row.getCell(c).text),row.getCell(c).text.trim(),sh.getColumn(c).width||14]);if(a.some(x=>x[0]=='tp')&&new Set(a.map(x=>x[1]).filter(Boolean)).size>1)K=a.filter(x=>x[1])}));
   if(!K)throw Error('Kolom "Tujuan Pembelajaran" tidak ada di template');return{K}}
  return{K:kolom()}}
 wordAtp=async t=>{if(!D.atp.length)return toast('ATP masih kosong. Tekan "Susun TP-ATP dari CP" dahulu');rapikanTeks(D.atp);
@@ -3679,7 +3697,7 @@ wordAtp=async t=>{if(!D.atp.length)return toast('ATP masih kosong. Tekan "Susun 
   D.atp.map((a,i)=>[a,i]).filter(([a])=>!sm||(+a.sem==2?2:1)==sm).forEach(([a,i])=>{const row=proto.cloneNode(true);semua(row,'tblHeader').forEach(x=>x.remove());anak(row,'tc').forEach((c,x)=>isiSel(c,isi_(a,k[x],i)));tb.appendChild(row)});
   if(sm)hasil.push(par('SEMESTER '+sm,'left'));hasil.push(tb,par(''))});
  [...body.children].forEach(x=>x.remove());hasil.concat(sect).forEach(x=>body.appendChild(x));
- const kosong=K.filter(c=>!c[0]&&c[1]).map(c=>c[1]);ttdAkhir(d);z.file('word/document.xml',new XMLSerializer().serializeToString(d));saveBlob(await z.generateAsync({type:'blob'}),nama()+'.docx');
+ const kosong=K.filter(c=>!c[0]&&c[1]).map(c=>c[1]);ttdAkhir(d);jpDocx(d);z.file('word/document.xml',new XMLSerializer().serializeToString(d));saveBlob(await z.generateAsync({type:'blob'}),nama()+'.docx');
  if(kosong.length)toast('Kolom template tidak dikenali, dibiarkan kosong: '+kosong.join(', '))};
 const aman=f=>f().catch(e=>{console.error(e);toast('⚠ '+e.message)}),ex9=window.ex,xl9=window.xl;
 window.ex=(kind,k)=>k=='atp'&&kind=='pdf'&&D.atp.length?aman(atpPdf):k=='atp'&&kind=='word'&&D.atp.length&&(dk('tpl')?dk('tpl').ext!='docx':!TP('atp','word'))?aman(atpWord):ex9(kind,k);
