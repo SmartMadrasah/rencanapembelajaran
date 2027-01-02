@@ -3583,11 +3583,13 @@ function rapiDocx(d){const W='http://schemas.openxmlformats.org/wordprocessingml
  ch(b,'tbl').forEach(t=>{const rows=ch(t,'tr');if(!rows.length)return;
   if(rows.every(x=>ID_ATP.test(tx(x)))){rows.forEach(x=>{const c=ch(x,'tc').map(c=>tx(c).trim()),p=el('p'),run=el('r'),e=el('t');e.textContent=c[0].replace(/\s*:\s*$/,'')+': '+c.slice(1).join(' ').replace(/^\s*:\s*/,'');run.appendChild(e);p.appendChild(run);b.insertBefore(p,t)});return t.remove()}
   if(!/tujuan pembelajaran/i.test(tx(rows[0])))return;
-  const ikat=p=>{let pp=ch(p,'pPr')[0];if(!pp){pp=el('pPr');p.insertBefore(pp,p.firstChild)}taruh(pp,'keepNext',{},['pStyle'])};rows.slice(-2).forEach(x=>A(x,'p').forEach(ikat));for(let q=t.nextElementSibling;q&&q.localName=='p';q=q.nextElementSibling)ikat(q);
-  const asal=A(t,'gridCol').map(g=>+g.getAttributeNS(W,'w'));const bobot=asal.length==ch(rows[0],'tc').length&&asal.every(x=>x>0)?asal:ch(rows[0],'tc').map(c=>{const h=tx(c).toLowerCase();return /^no/.test(h)?4:/indikator/.test(h)?20:/tujuan/.test(h)?24:/alokasi|^jp/.test(h)?8:/^sem/.test(h)?5:/elemen|materi|asesmen|profil|cinta/.test(h)?15:12}),sum=bobot.reduce((a,x)=>a+x),lb=bobot.map(x=>Math.floor(x/sum*TW));
+const asal=A(t,'gridCol').map(g=>+g.getAttributeNS(W,'w'));const bobot=asal.length==ch(rows[0],'tc').length&&asal.every(x=>x>0)?asal:ch(rows[0],'tc').map(c=>{const h=tx(c).toLowerCase();return /^no/.test(h)?4:/indikator/.test(h)?20:/tujuan/.test(h)?24:/alokasi|^jp/.test(h)?8:/^sem/.test(h)?5:/elemen|materi|asesmen|profil|cinta/.test(h)?15:12}),sum=bobot.reduce((a,x)=>a+x),lb=bobot.map(x=>Math.floor(x/sum*TW));
   const pr=ch(t,'tblPr')[0];taruh(pr,'tblW',{w:TW,type:'dxa'},['tblStyle','tblpPr','tblOverlap','bidiVisual','tblStyleRowBandSize','tblStyleColBandSize']);ch(pr,'tblInd').forEach(x=>x.remove());taruh(pr,'tblLayout',{type:'fixed'},['tblStyle','tblpPr','tblOverlap','bidiVisual','tblStyleRowBandSize','tblStyleColBandSize','tblW','jc','tblCellSpacing','tblInd','tblBorders','shd']);
-  const g=ch(t,'tblGrid')[0];g.textContent='';lb.forEach(w=>g.appendChild(el('gridCol',{w})));
-  rows.forEach((row,n)=>{let tp=ch(row,'trPr')[0];if(!tp){tp=el('trPr');row.insertBefore(tp,ch(row,'tc')[0])}ch(tp,'trHeight').forEach(x=>x.remove());taruh(tp,'cantSplit',{},[]);if(!n)taruh(tp,'tblHeader',{},['cantSplit']);else polos(row);
+  const g=ch(t,'tblGrid')[0];g.textContent='';
+   const tinggi=row=>{let k=0;return ch(row,'tc').some(c=>{const s=+(A(c,'gridSpan')[0]?.getAttributeNS(W,'val')||1),w=lb.slice(k,k+s).reduce((a,x)=>a+x,0)||TW;k+=s;return ch(c,'p').reduce((a,p)=>a+Math.max(1,Math.ceil(tx(p).length*105/w)),0)>12})};
+  const ikat=p=>{let pp=ch(p,'pPr')[0];if(!pp){pp=el('pPr');p.insertBefore(pp,p.firstChild)}taruh(pp,'keepNext',{},['pStyle'])};rows.slice(-2).filter(x=>!tinggi(x)).forEach(x=>A(x,'p').forEach(ikat));for(let q=t.nextElementSibling;q&&q.localName=='p';q=q.nextElementSibling)ikat(q);
+  lb.forEach(w=>g.appendChild(el('gridCol',{w})));
+  rows.forEach((row,n)=>{let tp=ch(row,'trPr')[0];if(!tp){tp=el('trPr');row.insertBefore(tp,ch(row,'tc')[0])}ch(tp,'trHeight').forEach(x=>x.remove());ch(tp,'cantSplit').forEach(x=>x.remove());if(!n||!tinggi(row))taruh(tp,'cantSplit',{},[]);if(!n)taruh(tp,'tblHeader',{},['cantSplit']);else polos(row);
    let k=0;ch(row,'tc').forEach(c=>{let cp=ch(c,'tcPr')[0];if(!cp){cp=el('tcPr');c.insertBefore(cp,c.firstChild)}const span=+(A(cp,'gridSpan')[0]?.getAttributeNS(W,'val')||1);taruh(cp,'tcW',{w:lb.slice(k,k+span).reduce((a,x)=>a+x,0),type:'dxa'},['cnfStyle']);k+=span})})});
  ch(b,'p').forEach(p=>{if(ID_ATP.test(tx(p)))polos(p)})}
 const ID_ATP=/^\s*(nama( penyusun| guru)?|nip|institusi|satuan pendidikan|mata pelajaran|jenjang|fase|kelas|semester|alokasi waktu|tahun pelajaran)[^:]{0,20}:/i;
@@ -3615,18 +3617,19 @@ const bersih=v=>String(v??'').replace(/\u00ad/g,'').replace(/[\u2010-\u2015\u221
  nama=()=>('ATP '+(I().mapel||'')+' '+(ak().nama||'')).replace(/[^\w\- ]/g,''),JUDUL_='ALUR TUJUAN PEMBELAJARAN (ATP)';
 const libPdf=async()=>{await __PA.muat(()=>window.jspdf,'jspdf/2.5.1/jspdf.umd.min.js','jspdf@2.5.1/dist/jspdf.umd.min.js');await __PA.muat(()=>window.jspdf.jsPDF.API.autoTable,'jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js','jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js')};
 async function atpPdf(){rapikanTeks(D.atp);await libPdf();const{id,ttd}=info(),K=dk('tpl')?(await tplFormat(dk('tpl'))).K:kolom(),t=s=>bersih(s).replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/…/g,'...'),head=K.map(c=>c[1]),body=isiAtp(K).map(r=>r.map(t)),TW=273,FS=9.5;
- const buat=pot=>{const d=new jspdf.jsPDF({orientation:'landscape',format:'a4'});let y=16;const w=(s,x,b,z,al)=>{d.setFont('times',b?'bold':'normal');d.setFontSize(z);d.text(t(s),x,y,{align:al||'left'})};
+ const panjang=body.some(r=>r.some(v=>v.length>350));const buat=pot=>{const d=new jspdf.jsPDF({orientation:'landscape',format:'a4'});let y=16;const w=(s,x,b,z,al)=>{d.setFont('times',b?'bold':'normal');d.setFontSize(z);d.text(t(s),x,y,{align:al||'left'})};
   w(JUDUL_,148.5,1,14,'center');y+=9;id.forEach(x=>{w(x[0],12,0,11);w(': '+(x[1]||'-'),46,0,11);y+=5});
   d.setFontSize(FS);const min=K.map((c,n)=>{d.setFont('times','bold');const h=head[n].split(/\s+/);const a=Math.max(...h.map(v=>d.getTextWidth(v)));d.setFont('times','normal');return Math.min(60,Math.max(a,...body.flatMap(r=>r[n].split(/\s+/)).map(v=>d.getTextWidth(v)))+3.6)}),fix=new Set();let cw;
   for(;;){const sisa=TW-[...fix].reduce((a,n)=>a+min[n],0),bw=K.reduce((a,c,n)=>a+(fix.has(n)?0:c[2]),0);cw=K.map((c,n)=>fix.has(n)?min[n]:c[2]/bw*sisa);const k=cw.findIndex((v,n)=>!fix.has(n)&&v<min[n]-.01);if(k<0)break;fix.add(k)}
-  const o={head:[head],theme:'grid',margin:12,tableWidth:TW,rowPageBreak:'avoid',showHead:'everyPage',styles:{font:'times',fontSize:FS,textColor:0,lineColor:0,lineWidth:.2,cellPadding:1.6,overflow:'linebreak'},headStyles:{fillColor:[217,226,243],halign:'center',valign:'middle'},columnStyles:Object.fromEntries(K.map((c,n)=>[n,{cellWidth:cw[n],halign:tengah(c)?'center':'left'}]))};
+  const o={head:[head],theme:'grid',margin:12,tableWidth:TW,rowPageBreak:panjang?'auto':'avoid',showHead:'everyPage',styles:{font:'times',fontSize:FS,textColor:0,lineColor:0,lineWidth:.2,cellPadding:1.6,overflow:'linebreak'},headStyles:{fillColor:[217,226,243],halign:'center',valign:'middle'},columnStyles:Object.fromEntries(K.map((c,n)=>[n,{cellWidth:cw[n],halign:tengah(c)?'center':'left'}]))};
   d.autoTable({...o,startY:y+2,body:pot?body.slice(0,-pot):body});if(pot){d.addPage();d.autoTable({...o,startY:12,body:body.slice(-pot)})}return{d,y:d.lastAutoTable.finalY}};
- let r=buat(0);const lewat=()=>r.y+52>198;if(lewat()&&body.length>2)r=buat(2);if(lewat()){r.d.addPage();r.y=8}
+ let r=buat(0);const lewat=()=>r.y+52>198;if(lewat()&&body.length>2&&!panjang)r=buat(2);if(lewat()){r.d.addPage();r.y=8}
  const d=r.d;[75,222].forEach((x,k)=>{let y=r.y+10;const[a,b,n,nip]=ttd[k];[a,b,'','','',n||'........................','NIP. '+(nip||'-')].forEach((v,j)=>{d.setFont('times',j==5?'bold':'normal');d.setFontSize(11);if(v)d.text(t(v),x,y,{align:'center'});y+=5.5})});
  d.save(nama()+'.pdf');if(window.DOK)call({action:'pdfsave',name:nama(),b64:d.output('datauristring').split(',')[1]}).catch(e=>toast('PDF terunduh; salinan Drive gagal: '+e.message))}
 /* satu penataan cetak untuk Excel bawaan maupun template */
 window.rapiXlsx=(wb,ws,hr,head)=>{wb._asli=true;const{id,ttd}=info(),B={elemen:17,tp:36,indikator:30,materi:18,jp:9,sem:6,asesmen:18,profil:20,no:5},g={style:'thin'},n=Math.max(head.length-1,2),akhir=hr+D.atp.length;
  for(let c=1;c<=n;c++)ws.getColumn(c).width=B[head[c]]||ws.getColumn(c).width||12;
+ for(let c=1;c<=n;c++){let w=ws.getColumn(c).width||12;const baris=()=>{let m=0;for(let y=hr+1;y<=akhir;y++)m=Math.max(m,String(ws.getCell(y,c).text||'').split('\n').reduce((a,v)=>a+Math.max(1,Math.ceil(v.length*1.15/w)),0));return m};while(baris()*15+4>409&&w<100)w+=4;ws.getColumn(c).width=w}
  let t0=0;ws.eachRow((row,y)=>{if(!t0&&y>akhir&&row.values.some(v=>/mengetahui/i.test(String(v?.richText?.map(x=>x.text).join('')??v))))t0=y});
  if(t0)for(let y=t0;y<=ws.rowCount;y++)for(let c=1;c<=n;c++){const e=ws.getCell(y,c);if(e.isMerged)ws.unMergeCells(y,c);e.value=null;e.style={}}
  ws.eachRow((row,y)=>{let m=1;row.eachCell(c=>{c.alignment={...c.alignment,wrapText:true,vertical:y==hr?'middle':'top'};if(y>=hr&&y<=akhir){c.font={name:'Times New Roman',size:11,bold:y==hr};c.border={top:g,left:g,bottom:g,right:g}}
@@ -4617,5 +4620,10 @@ function cprMuat(){const v=dk(cprKey());if(v&&(!I().cp||I().cp==v.cp||confirm('G
 const saLama=window.simpanAtp;window.simpanAtp=function(){if(D.atp.length)dkSet('arsipatp',D.atp);const r=saLama.apply(this,arguments);if(dk('drafttp'))dkSet('drafttp');return r};
 function atpPulih(){const v=dk('arsipatp');if(!v||!confirm('Kembalikan TP-ATP sebelum simpan terakhir?'))return;const kini=D.atp;D.atp=v;save('atp');dkSet('arsipatp',kini);go('atp')}
 V.atp=(o=>()=>{const d=dk('drafttp');return o().replace('</h2>',()=>`</h2><div class=card><h3>CP resmi: ${esc(I().mapel||'-')} • Fase ${esc(I().fase||'-')}</h3><p class=mut>Salin CP dari dokumen resmi (BSKAP 046/H/KR/2025; mapel PAI & Bahasa Arab madrasah mengikuti ketetapan Kemenag), lalu simpan per mapel dan fase.</p><div class=bar><button class=b2 onclick="cprSimpan()">💾 Simpan CP mapel/fase ini</button>${dk(cprKey())?'<button class=b2 onclick="cprMuat()">📂 Muat CP tersimpan</button>':''}${d?'<button class=b2 onclick="tpEd(dk(\'drafttp\'))">📝 Lanjutkan draf TP</button>':''}${dk('arsipatp')?'<button class=b2 onclick="atpPulih()">↩ Pulihkan TP-ATP sebelumnya</button>':''}</div></div>`)})(V.atp);
+</script>
+<script>
+/* Cegah berkas kosong: ATP disimpan per kelas */
+{const kosong=()=>toast('ATP '+(ak().nama||'kelas ini')+' masih kosong. Susun atau simpan TP-ATP kelas ini dahulu'),e0=window.ex,x0=window.xl;
+window.ex=(kind,k)=>k=='atp'&&!D.atp.length?kosong():e0(kind,k);window.xl=k=>k=='atp'&&!D.atp.length?kosong():x0(k)}
 </script>
 </body></html>
